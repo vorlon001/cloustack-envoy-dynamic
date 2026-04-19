@@ -1,0 +1,50 @@
+version: "3.8"
+
+services:
+  envoy:
+    image: envoyproxy/envoy:v1.37-latest
+    container_name: envoy
+    command: ["-c", "/etc/envoy/bootstrap.yaml", "--service-cluster", "frontend", "--service-node", "envoy-proxy-1"]
+    ports:
+      - "10000:10000" # Порт, куда будем стучаться
+      - "9901:9901"   # Admin интерфейс
+    volumes:
+      - ./bootstrap.yaml:/etc/envoy/bootstrap.yaml:ro
+      - ./dynamic:/etc/envoy/dynamic:ro
+    depends_on:
+      - service1
+      - service2
+    networks:
+      - envoynet
+
+
+  service1:
+    build:
+      context: ./services/service1
+    container_name: service1
+    networks:
+      - envoynet
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health').read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+  service2:
+    build:
+      context: ./services/service2
+    container_name: service2
+    networks:
+      - envoynet
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health').read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+
+networks:
+  envoynet:
+    driver: bridge
